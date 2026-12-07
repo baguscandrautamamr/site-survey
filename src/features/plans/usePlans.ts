@@ -45,8 +45,8 @@ async function uploadPlanImage(file: File, page: number, idForName: string) {
   const compressed = await imageCompression(imageFile, {
     maxWidthOrHeight: PLAN_MAX_DIMENSION,
     // Batas upload gambar Cloudinary paket gratis 10 MB
-    maxSizeMB: 4,
-    initialQuality: 0.9,
+    maxSizeMB: 9.5,
+    initialQuality: 0.95,
     useWebWorker: true,
   })
   const { width, height } = await loadImageDimensions(compressed)

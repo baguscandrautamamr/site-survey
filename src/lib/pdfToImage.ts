@@ -3,9 +3,11 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
-// Sisi terpanjang hasil render. Cukup tajam untuk membaca teks kecil gambar A1/A0
-// saat di-zoom, tapi masih di bawah batas kanvas iOS (~16,7 juta piksel).
-export const PLAN_MAX_DIMENSION = 4000
+// Sisi terpanjang hasil render. Dinaikkan agar teks kecil & garis tipis gambar A1/A0
+// tetap terbaca saat di-zoom.
+export const PLAN_MAX_DIMENSION = 7000
+// Total piksel tetap di bawah batas kanvas iOS (~16,7 juta piksel).
+export const PLAN_MAX_PIXELS = 16_000_000
 
 export async function getPdfPageCount(file: File): Promise<number> {
   const task = pdfjsLib.getDocument({ data: await file.arrayBuffer() })
@@ -27,7 +29,10 @@ export async function renderPdfPageToBlob(
     const page = await pdf.getPage(pageNumber)
 
     const baseViewport = page.getViewport({ scale: 1 })
-    const scale = maxDimension / Math.max(baseViewport.width, baseViewport.height)
+    const scale = Math.min(
+      maxDimension / Math.max(baseViewport.width, baseViewport.height),
+      Math.sqrt(PLAN_MAX_PIXELS / (baseViewport.width * baseViewport.height)),
+    )
     const viewport = page.getViewport({ scale })
 
     const canvas = document.createElement('canvas')
@@ -41,7 +46,7 @@ export async function renderPdfPageToBlob(
     await page.render({ canvasContext: context, canvas, viewport, intent: 'print' }).promise
 
     // JPEG: PNG gambar teknik sebesar ini bisa puluhan MB dan melewati batas upload
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92))
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.95))
     // Lepas memori kanvas besar secepatnya (penting di HP)
     canvas.width = 0
     canvas.height = 0
