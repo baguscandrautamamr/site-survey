@@ -31,6 +31,18 @@ export interface Plan {
   revisions?: PlanRevision[]
   // Kalibrasi skala (piksel gambar per meter), dipakai bersama semua anggota
   calibration?: { pixels: number; meters: number } | null
+  // Ubin resolusi tinggi (hanya denah dari PDF), dimuat viewer saat di-zoom
+  tiles?: PlanTiles | null
+}
+
+export interface PlanTiles {
+  width: number
+  height: number
+  cols: number
+  rows: number
+  tileSize: number
+  // URL per ubin, urut baris demi baris (index = row * cols + col)
+  urls: string[]
 }
 
 export interface PlanRevision {

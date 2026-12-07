@@ -13,6 +13,7 @@ import AnnotationLayer from './AnnotationLayer'
 import TextBoxModal from './TextBoxModal'
 import CalibrationModal from './CalibrationModal'
 import PlanRevisionPanel from './PlanRevisionPanel'
+import PlanTileLayer from './PlanTileLayer'
 import {
   useAnnotations,
   useCalibration,
@@ -248,13 +249,22 @@ export default function PlanViewerPage() {
           ref={transformRef}
           doubleClick={{ disabled: true }}
           minScale={0.5}
-          maxScale={6}
+          maxScale={plan.tiles ? 16 : 6}
           panning={{ disabled: isDrawingTool, excluded: ['annotation-draggable'] }}
           onTransform={(_ref: unknown, state: { scale: number }) => setZoomScale(state.scale)}
         >
           <TransformComponent wrapperStyle={{ width: '100%', height: '100%' }} contentStyle={{ width: '100%' }}>
             <div ref={containerRef} onClick={onContainerClick} className="relative w-full">
               <img src={plan.imageURL} alt={plan.name} draggable={false} className="block w-full select-none" />
+              {plan.tiles && (
+                <PlanTileLayer
+                  tiles={plan.tiles}
+                  baseWidth={plan.imageWidth || 1600}
+                  containerRef={containerRef}
+                  viewportRef={viewerRef}
+                  zoomScale={zoomScale}
+                />
+              )}
               {comparedImage && (
                 <img
                   src={comparedImage.imageURL}

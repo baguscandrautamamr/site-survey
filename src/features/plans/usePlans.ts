@@ -15,9 +15,9 @@ import {
 import imageCompression from 'browser-image-compression'
 import { db } from '../../firebase/config'
 import { uploadToCloudinary } from '../../lib/cloudinary'
-import { PLAN_MAX_DIMENSION, isPdfFile, renderPdfPageToBlob } from '../../lib/pdfToImage'
+import { PLAN_MAX_DIMENSION, isPdfFile, renderPdfPageTiles, renderPdfPageToBlob } from '../../lib/pdfToImage'
 import { useAuth } from '../auth/useAuth'
-import type { Plan, PlanRevision } from '../../types/models'
+import type { Plan, PlanRevision, PlanTiles } from '../../types/models'
 
 function loadImageDimensions(file: File): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
@@ -51,7 +51,30 @@ async function uploadPlanImage(file: File, page: number, idForName: string) {
   })
   const { width, height } = await loadImageDimensions(compressed)
   const { url, publicId } = await uploadToCloudinary(compressed, `plan-${idForName}-${imageFile.name}`)
-  return { imagePath: publicId, imageURL: url, imageWidth: width, imageHeight: height }
+  const tiles = isPdfFile(file) ? await uploadPlanTiles(file, page, idForName) : null
+  return { imagePath: publicId, imageURL: url, imageWidth: width, imageHeight: height, tiles }
+}
+
+// Render & upload ubin detail. Upload berjalan paralel (maks. 4) sambil render berlanjut.
+async function uploadPlanTiles(file: File, page: number, idForName: string): Promise<PlanTiles> {
+  const urls: string[] = []
+  const inFlight = new Set<Promise<void>>()
+  const result = await renderPdfPageTiles(file, page, async ({ col, row, blob }) => {
+    const job = (async () => {
+      const { url } = await uploadToCloudinary(blob, `plan-${idForName}-tile-${row}-${col}.jpg`)
+      urls[row * 1000 + col] = url
+    })()
+    inFlight.add(job)
+    const done = () => inFlight.delete(job)
+    job.then(done, done)
+    if (inFlight.size >= 4) await Promise.race(inFlight)
+  })
+  await Promise.all(inFlight)
+  const ordered: string[] = []
+  for (let row = 0; row < result.rows; row++) {
+    for (let col = 0; col < result.cols; col++) ordered.push(urls[row * 1000 + col])
+  }
+  return { ...result, urls: ordered }
 }
 
 export function usePlans(projectId: string | undefined) {
